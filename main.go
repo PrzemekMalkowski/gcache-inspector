@@ -208,7 +208,7 @@ type summary struct {
 
 const (
 	appName = "gcache-inspector"
-	version = "0.2.5"
+	version = "0.2.6"
 )
 
 var (
@@ -710,11 +710,12 @@ func qualifyTable(tok, schema string) string {
 //   ctx     uint64 @+8   (in-memory pointer; meaningless on disk)
 //   size    uint32 @+16  (total buffer size incl. header; next header = H+size)
 //   flags   uint16 @+20  (BUFFER_RELEASED=1, BUFFER_SKIPPED=2)
-//   store   int8   @+22  (BUFFER_IN_RB == 1)
+//   store   int8   @+22  (BUFFER_IN_RB == 1, BUFFER_IN_PAGE == 2)
 //   type    int8   @+23
 const (
 	bhSize    = 24
-	bhInRB    = 1 // StorageType BUFFER_IN_RB
+	bhInRB    = 1 // StorageType BUFFER_IN_RB (galera.cache ring buffer)
+	bhInPage  = 2 // StorageType BUFFER_IN_PAGE (gcache.page.* on-demand pages)
 	bhFlagMax = 3 // BUFFER_FLAGS_MAX = (SKIPPED<<1)-1
 	seqnoIll  = -1
 )
@@ -748,7 +749,7 @@ func attributeSeqnos(data []byte, s *summary) {
 			pr.set(int64(H))
 			next = H + progStep
 		}
-		if data[H+22] != bhInRB {
+		if st := data[H+22]; st != bhInRB && st != bhInPage {
 			continue
 		}
 		if data[H+23] > 4 { // type: user-defined but small in practice
